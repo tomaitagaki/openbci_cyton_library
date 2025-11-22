@@ -131,6 +131,22 @@
 #define OFF (0)
 #define ON (1)
 
+// Driven Right Leg (DRL) / Bias Drive Configuration
+// CONFIG3 register bit definitions for DRL control
+#define CONFIG3_PD_REFBUF       (0b10000000)  // Internal reference buffer power-down
+#define CONFIG3_BIAS_MEAS       (0b00010000)  // Bias measurement mode
+#define CONFIG3_BIASREF_INT     (0b00001000)  // Internal bias reference (AVDD + AVSS) / 2
+#define CONFIG3_PD_BIAS         (0b00000100)  // Bias buffer power-down (0 = powered down)
+#define CONFIG3_BIAS_LOFF_SENS  (0b00000010)  // Bias lead-off sense function
+
+// DRL mode settings
+#define DRL_MODE_OFF            (0)  // DRL circuit disabled
+#define DRL_MODE_ON             (1)  // DRL circuit enabled
+#define DRL_MODE_ALL_CHANNELS   (0xFF)  // Include all channels in DRL
+
+// DRL command character
+#define OPENBCI_DRL_SET         '|'  // Command to configure DRL
+
 // used for channel settings
 #define ACTIVATE_SHORTED (2)
 #define ACTIVATE (1)

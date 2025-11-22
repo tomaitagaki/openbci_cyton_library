@@ -156,6 +156,9 @@ boolean OpenBCI_32bit_Library::processChar(char character)
     case MULTI_CHAR_CMD_INSERT_MARKER:
       processInsertMarker(character);
       break;
+    case MULTI_CHAR_CMD_SETTINGS_DRL:
+      processIncomingDRLSettings(character);
+      break;
     default:
       break;
     }
@@ -422,6 +425,11 @@ boolean OpenBCI_32bit_Library::processChar(char character)
     // Insert Marker into the EEG data stream
     case OPENBCI_INSERT_MARKER:
       startMultiCharCmdTimer(MULTI_CHAR_CMD_INSERT_MARKER);
+      break;
+
+    // Configure Driven Right Leg (DRL) circuit
+    case OPENBCI_DRL_SET:
+      startMultiCharCmdTimer(MULTI_CHAR_CMD_SETTINGS_DRL);
       break;
 
     case OPENBCI_WIFI_ATTACH:
@@ -1345,6 +1353,7 @@ void OpenBCI_32bit_Library::initializeVariables(void)
   channelDataAvailable = false;
   commandFromSPI = false;
   daisyPresent = false;
+  drlEnabled = true; // DRL enabled by default for better common-mode rejection
   endMultiCharCmdTimer(); // this initializes and resets the variables
   streaming = false;
   verbosity = false; // when verbosity is true, there will be Serial feedback
@@ -1365,6 +1374,7 @@ void OpenBCI_32bit_Library::initializeVariables(void)
   curAccelMode = ACCEL_MODE_ON;
   curBoardMode = BOARD_MODE_DEFAULT;
   curDebugMode = DEBUG_MODE_OFF;
+  curDRLMode = DRL_ON;
   curPacketType = PACKET_TYPE_ACCEL;
   curSampleRate = SAMPLE_RATE_250;
   curTimeSyncMode = TIME_SYNC_MODE_OFF;
@@ -3005,6 +3015,134 @@ void OpenBCI_32bit_Library::configureLeadOffDetection(byte amplitudeCode, byte f
     WREG(LOFF, setting, targetSS);
     delay(1); //send the modified byte back to the ADS
   }
+}
+
+/**
+ * @description: Configure the Driven Right Leg (DRL) circuit for improved
+ *               common-mode rejection. The DRL circuit uses the bias amplifier
+ *               in the ADS1299 to actively cancel common-mode interference.
+ * @param enable: true to enable DRL, false to disable
+ * @author: OpenBCI
+ */
+void OpenBCI_32bit_Library::configureDRL(boolean enable)
+{
+  byte setting, targetSS;
+  drlEnabled = enable;
+  curDRLMode = enable ? DRL_ON : DRL_OFF;
+
+  for (int i = 0; i < 2; i++)
+  {
+    if (i == 0)
+    {
+      targetSS = BOARD_ADS;
+    }
+    if (i == 1)
+    {
+      if (!daisyPresent)
+      {
+        return;
+      }
+      targetSS = DAISY_ADS;
+    }
+
+    // Read current CONFIG3 setting
+    setting = RREG(CONFIG3, targetSS);
+
+    if (enable)
+    {
+      // Enable bias buffer (set PD_BIAS bit to power up)
+      bitSet(setting, 2);   // PD_BIAS = 1 (bias buffer powered on)
+      // Enable internal bias reference
+      bitSet(setting, 3);   // BIASREF_INT = 1 (internal reference)
+    }
+    else
+    {
+      // Disable bias buffer (clear PD_BIAS bit to power down)
+      bitClear(setting, 2); // PD_BIAS = 0 (bias buffer powered down)
+    }
+
+    // Write back to CONFIG3
+    WREG(CONFIG3, setting, targetSS);
+    delay(1);
+  }
+}
+
+/**
+ * @description: Get the current DRL enabled state
+ * @return: true if DRL is enabled, false otherwise
+ * @author: OpenBCI
+ */
+boolean OpenBCI_32bit_Library::getDRLEnabled(void)
+{
+  return drlEnabled;
+}
+
+/**
+ * @description: Process incoming DRL settings from serial command
+ * @param c: The character received ('0' to disable, '1' to enable)
+ * @author: OpenBCI
+ */
+void OpenBCI_32bit_Library::processIncomingDRLSettings(char c)
+{
+  if (c == '0')
+  {
+    // Disable DRL
+    boolean wasStreaming = streaming;
+    if (streaming)
+    {
+      streamStop();
+    }
+
+    configureDRL(false);
+
+    if (!wasStreaming)
+    {
+      printSuccess();
+      printAll("DRL disabled");
+      sendEOT();
+    }
+    else
+    {
+      streamStart();
+    }
+  }
+  else if (c == '1')
+  {
+    // Enable DRL
+    boolean wasStreaming = streaming;
+    if (streaming)
+    {
+      streamStop();
+    }
+
+    configureDRL(true);
+
+    if (!wasStreaming)
+    {
+      printSuccess();
+      printAll("DRL enabled");
+      sendEOT();
+    }
+    else
+    {
+      streamStart();
+    }
+  }
+  else if (c == OPENBCI_DRL_SET)
+  {
+    // Query current DRL status
+    printSuccess();
+    printAll("DRL is ");
+    printAll(drlEnabled ? "enabled" : "disabled");
+    sendEOT();
+  }
+  else
+  {
+    printFailure();
+    printAll("Invalid DRL setting");
+    sendEOT();
+  }
+  endMultiCharCmdTimer();
 }
 
 // //  deactivate the given channel.

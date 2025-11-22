@@ -54,7 +54,13 @@ public:
     MULTI_CHAR_CMD_SERIAL_PASSTHROUGH,
     MULTI_CHAR_CMD_SETTINGS_BOARD_MODE,
     MULTI_CHAR_CMD_SETTINGS_SAMPLE_RATE,
-    MULTI_CHAR_CMD_INSERT_MARKER
+    MULTI_CHAR_CMD_INSERT_MARKER,
+    MULTI_CHAR_CMD_SETTINGS_DRL
+  };
+
+  typedef enum DRL_MODE {
+    DRL_OFF,
+    DRL_ON
   };
 
   typedef enum PACKET_TYPE {
@@ -131,6 +137,7 @@ public:
   void    csHigh(int);
   void    configureInternalTestSignal(byte,byte);
   void    configureLeadOffDetection(byte, byte);
+  void    configureDRL(boolean enable);           // enable/disable driven right leg circuit
   void    deactivateChannel(byte);                // disable given channel 1-8(16)
   void    disable_accel(void); // stop data acquisition and go into low power mode
   void    enable_accel(byte);  // start acceleromoeter with default settings
@@ -144,6 +151,7 @@ public:
   char    getConstrainedChannelNumber(byte);
   byte    getDefaultChannelSettingForSetting(byte);
   char    getDefaultChannelSettingForSettingAscii(byte);
+  boolean getDRLEnabled(void);                    // get DRL circuit status
   char    getGainForAsciiChar(char);
   uint8_t * getGains(void);
   char    getMultiCharCommand(void);
@@ -181,6 +189,7 @@ public:
   void    processInsertMarker(char);
   void    processIncomingChannelSettings(char);
   void    processIncomingLeadOffSettings(char);
+  void    processIncomingDRLSettings(char);
   void    reportDefaultChannelSettings(void);
   void    removeDaisy(void);
   void    resetADS(int);     // reset all the ADS1299's settings
@@ -231,6 +240,7 @@ public:
   boolean boardUseSRB1;             // used to keep track of if we are using SRB1
   boolean daisyPresent;
   boolean daisyUseSRB1;
+  boolean drlEnabled;               // DRL circuit enabled state
   boolean streaming;
   boolean useInBias[OPENBCI_NUMBER_OF_CHANNELS_DAISY];        // used to remember if we were included in Bias before channel power down
   boolean useSRB2[OPENBCI_NUMBER_OF_CHANNELS_DAISY];
@@ -269,6 +279,7 @@ public:
   ACCEL_MODE curAccelMode;
   BOARD_MODE curBoardMode;
   DEBUG_MODE curDebugMode;
+  DRL_MODE curDRLMode;
   PACKET_TYPE curPacketType;
   SAMPLE_RATE curSampleRate;
   TIME_SYNC_MODE curTimeSyncMode;
